@@ -1,0 +1,106 @@
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model User {
+  id             String          @id @default(cuid())
+  email          String          @unique
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+  zernioProfiles ZernioProfile[]
+  socialAccounts SocialAccount[]
+  automations    Automation[]
+  messageEvents  MessageEvent[]
+
+  @@map("users")
+}
+
+model ZernioProfile {
+  id               String          @id @default(cuid())
+  userId           String
+  user             User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  zernioProfileId String          @unique
+  name             String
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+  socialAccounts   SocialAccount[]
+
+  @@map("zernio_profiles")
+}
+
+model SocialAccount {
+  id                String         @id @default(cuid())
+  userId            String
+  user              User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  zernioProfileId  String
+  zernioProfile    ZernioProfile  @relation(fields: [zernioProfileId], references: [zernioProfileId], onDelete: Cascade)
+  zernioAccountId  String         @unique
+  platform          String         @default("instagram")
+  username          String?
+  displayName       String?
+  status            String         @default("connected")
+  connectedAt       DateTime       @default(now())
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
+  automations       Automation[]
+  messageEvents     MessageEvent[]
+
+  @@map("social_accounts")
+}
+
+model Automation {
+  id                 String         @id @default(cuid())
+  userId             String
+  user               User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  socialAccountId    String
+  socialAccount      SocialAccount  @relation(fields: [socialAccountId], references: [id], onDelete: Cascade)
+  zernioAutomationId String?        @unique
+  name               String
+  keyword            String
+  matchType          String         @default("exact")
+  dmMessage          String
+  postUrl            String?        // Target Post/Reel URL
+  platformPostId     String?        // Instagram internal Post ID
+  status             String         @default("active")
+  createdAt          DateTime       @default(now())
+  updatedAt          DateTime       @updatedAt
+  messageEvents      MessageEvent[]
+
+  @@map("automations")
+}
+
+model WebhookEvent {
+  id                String   @id @default(cuid())
+  eventId           String   @unique
+  eventType         String
+  accountId         String?
+  profileId         String?
+  payloadJson       Json
+  signatureVerified Boolean  @default(false)
+  processingStatus  String   @default("pending")
+  errorDetails      String?
+  createdAt         DateTime @default(now())
+
+  @@map("webhook_events")
+}
+
+model MessageEvent {
+  id                String        @id @default(cuid())
+  userId            String
+  user              User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  socialAccountId   String
+  socialAccount     SocialAccount @relation(fields: [socialAccountId], references: [id], onDelete: Cascade)
+  automationId      String?
+  automation        Automation?   @relation(fields: [automationId], references: [id], onDelete: SetNull)
+  eventType         String
+  status            String
+  payloadJson       Json
+  createdAt         DateTime      @default(now())
+
+  @@map("message_events")
+}
